@@ -143,6 +143,7 @@ header button:active{background:#ffffff26}
 .cw .mk{right:6px;top:8px;width:34px;height:34px;border-radius:50%;background:#ffffffe6;box-shadow:0 1px 4px #0002}
 .bkl{display:block;margin:22px auto 8px;background:none;border:1.5px dashed #c3cadb;color:var(--mut);border-radius:14px;padding:11px 18px;font:600 14px inherit;font-family:inherit}
 .bkl:active{background:#fff}
+.bkw{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:22px 0 8px}.bkw .bkl{margin:0}
 #sheet p.sm{font-size:13px;color:var(--mut);margin:8px 0;line-height:1.45}
 .big{display:flex;flex-direction:column;gap:14px;height:calc(100vh - var(--hh,56px) - 28px)}
 .big .bcard{flex:1;min-height:0;padding:12px 10px;border-radius:26px}
@@ -221,14 +222,14 @@ TITLES['l-toan-dai']='Toán · Đại số';TITLES['l-toan-hinh']='Toán · Hìn
 /* ===== Mục do người dùng tự thêm (Toán / Lý / 8 chủ đề Hóa) ===== */
 const CKEY='L_custom_v1',CPFX={toan:'toan',ly:'ly','hoa-cd':'hoa'},CPRE={toan:'Toán · ',ly:'Vật lí · ','hoa-cd':'Hóa · '};
 let CUS={};try{CUS=JSON.parse(localStorage.getItem(CKEY)||'{}')}catch(e){}
-const saveC=()=>{try{localStorage.setItem(CKEY,JSON.stringify(CUS));return true}catch(e){alert('Bộ nhớ đầy.');return false}};
+const saveC=()=>{try{localStorage.setItem(CKEY,JSON.stringify(CUS));try{syncSoon()}catch(x){}return true}catch(e){alert('Bộ nhớ đầy.');return false}};
 function cusReg(){Object.keys(CPFX).forEach(m=>(CUS[m]||[]).forEach(c=>{TITLES['l-'+c.id]=CPRE[m]+c.name}))}cusReg();
 const availH=()=>innerHeight-document.querySelector('header').offsetHeight-30;
 
 /* ===== Lưu trữ: chữ trong localStorage, ảnh trong IndexedDB ===== */
 const KEY='L_data_v1';
 let DB={};try{DB=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB));return true}catch(e){alert('Bộ nhớ đầy – hãy xóa bớt ảnh.');return false}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB));try{syncSoon()}catch(x){}return true}catch(e){alert('Bộ nhớ đầy – hãy xóa bớt ảnh.');return false}};
 const idb={db:null,
  open(){return new Promise((ok,no)=>{if(this.db)return ok(this.db);let r;try{r=indexedDB.open('L_img',1)}catch(e){return no(e)}
   r.onupgradeneeded=()=>r.result.createObjectStore('i');r.onsuccess=()=>{this.db=r.result;ok(r.result)};r.onerror=()=>no(r.error)})},
@@ -283,8 +284,8 @@ function render(){
   <button class="hcard" data-g="/m/toan">${IC.toan()}<b>Toán</b><small>Đại số & Hình học</small></button>
   <button class="hcard" data-g="/m/ly">${IC.ly()}<b>Vật lí</b><small>${4+(CUS.ly||[]).length} ${(CUS.ly||[]).length?'mục':'chương'}</small></button>
   <button class="hcard" data-g="/m/hoa">${IC.hoa()}<b>Hóa học</b><small>Chủ đề & Tóm tắt</small></button>
-  <button class="hcard" id="casio">${IC.may()}<b>Máy tính</b><small>Casio fx-580VN X</small></button></div><button class="bkl" id="bkb">💾 Sao lưu / Khôi phục</button>`;
-  $('#casio').onclick=()=>{location.href='casio.html'};$('#bkb').onclick=backupSheet;
+  <button class="hcard" id="casio">${IC.may()}<b>Máy tính</b><small>Casio fx-580VN X</small></button></div><div class="bkw"><button class="bkl" id="syb">☁ Đồng bộ đám mây</button><button class="bkl" id="bkb">💾 Sao lưu / Khôi phục</button></div>`;
+  $('#casio').onclick=()=>{location.href='casio.html'};$('#bkb').onclick=backupSheet;$('#syb').onclick=syncSheet;syBtn();
  } else if(type==='m'){const m=MENUS[arg];$('#ttl').textContent=m.t;
    const cus=(CUS[arg]||[]).map(c=>({id:'l-'+c.id,name:c.name,sub:'',cid:c.id})),mk=i=>i.cid?`<button class="mk" data-c="${i.cid}" aria-label="Sửa mục">⋮</button>`:'';
    if(arg==='toan'){
@@ -303,13 +304,149 @@ function render(){
  applyBg();
 }
 
+/* ===== Đồng bộ đám mây (Supabase) ===== */
+const SB=window.__SUPA||{url:'https://rqvzktylevtxhbcapqxb.supabase.co',key:'sb_publishable_AIEG2F1D9Z_iBW-RMT76Lg_h4FMvvE1'};
+const SY_S='L_sync_sess',SY_T='L_sync_state',SY_L='L_sync_last',SY_M='L_sync_mail';
+const syGet=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const sySet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+let SESS=syGet(SY_S,null),syBusy=false,syAgain=false,syTm=null;
+function syh(s){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)+'.'+s.length}
+async function syAuth(path,body){
+ const r=await fetch(SB.url+'/auth/v1/'+path,{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ let j={};try{j=await r.json()}catch(e){}
+ if(!r.ok){let m=j.error_description||j.msg||j.message||('Lỗi '+r.status);if(/invalid login|invalid_grant|invalid credentials/i.test(m))m='Sai email hoặc mật khẩu.';else if(/not confirmed/i.test(m))m='Email chưa được xác nhận trong Supabase.';const e=new Error(m);e.status=r.status;throw e}
+ return j}
+function syStore(j){SESS={at:j.access_token,rt:j.refresh_token,exp:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),email:(j.user&&j.user.email)||(SESS&&SESS.email)||'',uid:(j.user&&j.user.id)||(SESS&&SESS.uid)||''};sySet(SY_S,SESS)}
+async function syToken(){
+ if(!SESS)throw new Error('Chưa đăng nhập.');
+ if(SESS.exp-60<Date.now()/1000){
+  try{syStore(await syAuth('token?grant_type=refresh_token',{refresh_token:SESS.rt}))}
+  catch(e){if(e.status&&e.status>=400&&e.status<500){SESS=null;try{localStorage.removeItem(SY_S)}catch(x){}e.msg='Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.';e.message=e.msg}throw e}}
+ return SESS.at}
+async function syRest(method,path,body,extra){
+ const t=await syToken();
+ const r=await fetch(SB.url+'/rest/v1/'+path,{method,headers:Object.assign({apikey:SB.key,Authorization:'Bearer '+t,'Content-Type':'application/json'},extra||{}),body:body?JSON.stringify(body):undefined});
+ if(!r.ok){let m='';try{m=(await r.json()).message||''}catch(e){}throw new Error('Máy chủ báo lỗi '+r.status+(m?': '+m:''))}
+ return r.status===204?null:r.json()}
+async function syLocal(){
+ const m={};
+ let d={};try{d=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+ for(const k in d)if(Array.isArray(d[k]))m['d:'+k]=JSON.stringify(d[k]);
+ let c={};try{c=JSON.parse(localStorage.getItem(CKEY)||'{}')}catch(e){}
+ for(const k in c)if(Array.isArray(c[k]))m['c:'+k]=JSON.stringify(c[k]);
+ const ik=new Set(),db=await idb.open();
+ await new Promise((ok,no)=>{const t=db.transaction('i','readonly'),rq=t.objectStore('i').getAllKeys();t.oncomplete=()=>{rq.result.forEach(k=>{if(/^[ih][0-9a-z]{10,}$/.test(String(k)))ik.add('i:'+k)});ok()};t.onerror=()=>no(t.error)});
+ return {m,ik}}
+function syCur(k){const t=k[0]==='d'?KEY:CKEY,id=k.slice(2);let o={};try{o=JSON.parse(localStorage.getItem(t)||'{}')}catch(e){}return Array.isArray(o[id])?JSON.stringify(o[id]):undefined}
+function syPut(k,val){const t=k[0]==='d'?KEY:CKEY,id=k.slice(2);let o={};try{o=JSON.parse(localStorage.getItem(t)||'{}')}catch(e){}if(val===null)delete o[id];else o[id]=JSON.parse(val);localStorage.setItem(t,JSON.stringify(o))}
+function syMerge(k,a,b){try{const A=JSON.parse(a),B=JSON.parse(b);if(!Array.isArray(A)||!Array.isArray(B))return a;
+ if(k[0]==='c'){const ids=new Set(A.map(x=>x&&x.id));B.forEach(x=>{if(x&&!ids.has(x.id)){ids.add(x.id);A.push(x)}});return JSON.stringify(A)}
+ const seen=new Set(A.map(x=>JSON.stringify(x)));B.forEach(x=>{const s=JSON.stringify(x);if(!seen.has(s)){seen.add(s);A.push(x)}});return JSON.stringify(A)}catch(e){return a}}
+async function syGetVal(k){const r=await syRest('GET','l_data?select=value&key=eq.'+encodeURIComponent(k));return r&&r[0]?r[0].value:null}
+async function syRun(){
+ if(!SESS)return null;
+ if(syBusy){syAgain=true;return null}
+ syBusy=true;const st=syGet(SY_T,{}),res={up:0,down:0,err:0,big:0};
+ try{
+  const rem={};
+  for(let off=0;;off+=1000){const rows=await syRest('GET','l_data?select=key,updated_at,deleted&order=key&limit=1000&offset='+off);rows.forEach(r=>rem[r.key]=r);if(rows.length<1000)break}
+  const {m,ik}=await syLocal();
+  const keys=new Set([...Object.keys(m),...ik,...Object.keys(rem),...Object.keys(st)]);
+  const ups=[];let touched=false;
+  for(const k of keys){
+   const S=st[k],R=rem[k],live=!!(R&&!R.deleted);
+   if(k[0]==='i'){
+    const L=ik.has(k);
+    if(L&&live){st[k]={t:R.updated_at};continue}
+    if(L&&!live){if(S&&R){await idb.del(k.slice(2));delete st[k];res.down++}else ups.push({k});continue}
+    if(!L&&live){if(S){ups.push({k,del:1})}else{const v=await syGetVal(k);if(v!==null){await idb.put(k.slice(2),v);st[k]={t:R.updated_at};res.down++}}continue}
+    delete st[k];continue}
+   const lv=m[k],hasL=lv!==undefined,lh=hasL?syh(lv):null;
+   if(!hasL&&!S&&!R)continue;
+   const dirty=hasL?(!S||S.h!==lh||!R):!!S;
+   const rchg=R?(!S||S.t!==R.updated_at):false;
+   if(!dirty&&!rchg){continue}
+   const pull=async()=>{
+    if(live){const v=await syGetVal(k);if(v===null)return;
+     if(syCur(k)!==lv){return}
+     syPut(k,v);st[k]={h:syh(v),t:R.updated_at};res.down++;touched=true}
+    else{if(syCur(k)!==lv)return;syPut(k,null);delete st[k];res.down++;touched=true}};
+   if(dirty&&!rchg){if(hasL)ups.push({k,v:lv});else if(live)ups.push({k,del:1});else delete st[k];continue}
+   if(!dirty&&rchg){await pull();continue}
+   if(!hasL){await pull();continue}
+   if(!live){ups.push({k,v:lv});continue}
+   const rv=await syGetVal(k),mg=rv===null?lv:syMerge(k,lv,rv);
+   if(syCur(k)!==lv)continue;
+   if(mg!==lv){syPut(k,mg);touched=true}
+   ups.push({k,v:mg})}
+  for(const u of ups){
+   try{
+    let value=null,del=false;
+    if(u.del)del=true;
+    else if(u.k[0]==='i'){value=await idb.get(u.k.slice(2));if(value==null){continue}if(typeof value!=='string')value=String(value);if(value.length>6e6){res.big++;continue}}
+    else value=u.v;
+    const now=new Date().toISOString();
+    const row=await syRest('POST','l_data?on_conflict=user_id,key',[{user_id:SESS.uid,key:u.k,value:del?null:value,deleted:del,updated_at:now}],{Prefer:'resolution=merge-duplicates,return=representation'});
+    const t=(row&&row[0]&&row[0].updated_at)||now;
+    if(del)delete st[u.k];else st[u.k]=u.k[0]==='i'?{t}:{h:syh(value),t};
+    res.up++}
+   catch(e){if(e.message&&/hết hạn|đăng nhập/.test(e.message))throw e;res.err++}}
+  if(touched){try{DB=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}try{CUS=JSON.parse(localStorage.getItem(CKEY)||'{}')}catch(e){}cusReg()}
+  res.touched=touched;sySet(SY_L,new Date().toISOString());return res
+ }finally{sySet(SY_T,st);syBusy=false;if(syAgain){syAgain=false;syncSoon(1500)}}}
+function syRender(){if(ov)return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName))return;if(/\/l\/hoa-tt/.test(location.hash))return;try{render()}catch(e){}}
+function syncSoon(ms){if(!SESS)return;clearTimeout(syTm);syTm=setTimeout(syncAuto,ms||3000)}
+async function syncAuto(){
+ if(!SESS)return;
+ if(ov||document.hidden){syTm=setTimeout(syncAuto,5000);return}
+ try{const r=await syRun();if(r&&r.touched){syRender();toast('Đã cập nhật từ đám mây')}}catch(e){}
+ const b=$('#syb');if(b)syBtn()}
+function syWhen(){const v=syGet(SY_L,null);if(!v)return 'chưa lần nào';const d=new Date(v);return isNaN(d)?'chưa lần nào':`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`}
+function syBtn(){const b=$('#syb');if(b)b.textContent=SESS?'☁ Đồng bộ · đã đăng nhập':'☁ Đồng bộ đám mây'}
+function syMsg(r){if(!r)return 'Đang có một lần đồng bộ khác chạy.';return `Xong. Đã gửi lên ${r.up}, nhận về ${r.down}`+(r.err?`, lỗi ${r.err} mục`:'')+(r.big?`, bỏ qua ${r.big} mục quá lớn`:'')+'.'}
+function syncSheet(){
+ const html=SESS
+ ?`<b style="font-size:18px">Đồng bộ đám mây</b>
+ <p class="sm">Đã đăng nhập: <b>${esc(SESS.email||'')}</b></p>
+ <p class="sm">Lần đồng bộ gần nhất: <b id="syw">${syWhen()}</b></p>
+ <p class="sm" id="sym">Dữ liệu tự đồng bộ khi bạn lưu, khi mở app và khi có mạng trở lại.</p>
+ <div class="acts"><button class="btn p" id="sygo" type="button">Đồng bộ ngay</button><button class="btn d" id="syout" type="button">Đăng xuất</button><button class="btn" id="syno" type="button">Đóng</button></div>`
+ :`<b style="font-size:18px">Đăng nhập để đồng bộ</b>
+ <p class="sm">Dùng email và mật khẩu bạn đã tạo trong Supabase. Mật khẩu không được lưu trong máy.</p>
+ <label>Email</label><input id="sye" type="email" autocomplete="username" value="${esc(syGet(SY_M,''))}">
+ <label>Mật khẩu</label><input id="syp" type="password" autocomplete="current-password">
+ <p class="sm" id="sym"></p>
+ <div class="acts"><button class="btn p" id="sygo" type="button">Đăng nhập</button><button class="btn" id="syno" type="button">Đóng</button></div>`;
+ $('#sheet').innerHTML=html;
+ $('#syno').onclick=()=>closeOv();
+ const msg=t=>{const e=$('#sym');if(e)e.textContent=t};
+ const run=async b=>{b.disabled=true;const old=b.textContent;b.textContent='Đang đồng bộ...';
+  try{const r=await syRun();msg(syMsg(r));const w=$('#syw');if(w)w.textContent=syWhen();if(r&&r.touched)syRender()}
+  catch(e){if(!SESS){syncSheet();$('#sym').textContent=e.message;return}msg(e instanceof TypeError?'Không kết nối được mạng. Dữ liệu vẫn an toàn trong máy.':(e.message||'Lỗi.'))}
+  b.disabled=false;b.textContent=old;syBtn()};
+ if(SESS){
+  $('#sygo').onclick=e=>run(e.target);
+  $('#syout').onclick=()=>{if(!confirm('Đăng xuất? Dữ liệu trong máy vẫn giữ nguyên.'))return;SESS=null;try{localStorage.removeItem(SY_S);localStorage.removeItem(SY_T);localStorage.removeItem(SY_L)}catch(e){}syBtn();closeOv();toast('Đã đăng xuất')}
+ }else{
+  const login=async e=>{const b=$('#sygo'),em=$('#sye').value.trim(),pw=$('#syp').value;if(!em||!pw){msg('Hãy nhập email và mật khẩu.');return}
+   b.disabled=true;b.textContent='Đang đăng nhập...';
+   try{await syLogin(em,pw);sySet(SY_M,em)}catch(x){b.disabled=false;b.textContent='Đăng nhập';msg(x instanceof TypeError?'Không kết nối được mạng.':x.message);return}
+   syncSheet();syBtn();const g=$('#sygo');await run(g)};
+  $('#sygo').onclick=login;$('#syp').onkeydown=e=>{if(e.key==='Enter')login()}}
+ openOv('mask')}
+async function syLogin(email,pw){syStore(await syAuth('token?grant_type=password',{email,password:pw}))}
+addEventListener('online',()=>syncSoon(1000));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncSoon(800)});
+setInterval(()=>syncSoon(100),120000);
+setTimeout(()=>{syBtn();syncSoon(1200)},300);
+
 /* ===== Sao lưu / Khôi phục (một file .json chứa toàn bộ dữ liệu) ===== */
 async function idbAll(){const d=await idb.open();return new Promise((ok,no)=>{const t=d.transaction('i','readonly'),s=t.objectStore('i'),kr=s.getAllKeys(),vr=s.getAll();
  t.oncomplete=()=>ok(kr.result.map((k,i)=>[k,vr.result[i]]));t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}
 const p2=n=>String(n).padStart(2,'0');
 const bkName=()=>{const d=new Date();return `L_backup_${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}.json`};
 async function doBackup(){
- const ls={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);ls[k]=localStorage.getItem(k)}
+ const ls={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.indexOf('L_sync')===0)continue;ls[k]=localStorage.getItem(k)}
  const ent=await idbAll(),now=new Date().toISOString();
  const parts=['{"app":"L","v":1,"created":'+JSON.stringify(now)+',"ls":'+JSON.stringify(ls)+',"idb":['];
  ent.forEach((e,i)=>parts.push((i?',':'')+JSON.stringify(e)));parts.push(']}');
@@ -329,7 +466,7 @@ async function doRestore(file){
  const when=o.created?new Date(o.created):null,ws=when&&!isNaN(when)?` ngày ${p2(when.getDate())}/${p2(when.getMonth()+1)}/${when.getFullYear()} lúc ${p2(when.getHours())}:${p2(when.getMinutes())}`:'';
  if(!confirm('Khôi phục sẽ THAY TOÀN BỘ dữ liệu hiện có (công thức, mục, ảnh, ảnh nền, file Casio...) bằng bản sao lưu'+ws+'. Tiếp tục?'))return;
  const snap={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);snap[k]=localStorage.getItem(k)}
- const putAll=m=>{localStorage.clear();for(const k in m)localStorage.setItem(k,m[k])};
+ const putAll=m=>{const keep={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.indexOf('L_sync')===0)keep[k]=localStorage.getItem(k)}localStorage.clear();for(const k in m)if(k.indexOf('L_sync')!==0)localStorage.setItem(k,m[k]);for(const k in keep)localStorage.setItem(k,keep[k])};
  try{putAll(o.ls)}catch(e){try{putAll(snap)}catch(x){}alert('Không đủ bộ nhớ để khôi phục. Dữ liệu cũ được giữ nguyên.');return}
  try{const d=await idb.open();await new Promise((ok,no)=>{const t=d.transaction('i','readwrite'),s=t.objectStore('i');s.clear();o.idb.forEach(e=>s.put(e[1],e[0]));t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}
  catch(e){try{putAll(snap)}catch(x){}alert('Khôi phục thất bại, dữ liệu cũ được giữ nguyên.');return}
