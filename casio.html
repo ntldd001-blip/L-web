@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Casio fx-580VN X</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Cpath d=%27M50 8 8 44h12v44h60V44h12Z%27 fill=%27%23ffc928%27/%3E%3Cpath d=%27M42 36v30h18%27 fill=%27none%27 stroke=%27%231e2a44%27 stroke-width=%278%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<style>
+:root{--bg:#e4e6ea}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0c0e}}
+:root[data-theme="dark"]{--bg:#0b0c0e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:system-ui,Roboto,Arial,sans-serif}
+/* Ảnh nền nằm dưới cùng; máy tính (iframe) nằm trên nên không bị ảnh đè */
+#bgl{position:fixed;inset:0;z-index:0;display:none;background:center/cover no-repeat;pointer-events:none}
+#bgl::after{content:"";position:absolute;inset:0;background:rgba(243,245,249,var(--ov,.35));pointer-events:none}
+#fr{position:fixed;left:0;right:0;top:44px;bottom:0;width:100%;height:calc(100% - 44px);border:0;background:transparent;z-index:1}
+#bar{position:fixed;top:0;left:0;right:0;height:44px;z-index:999;background:#1e2a44;color:#fff;display:flex;align-items:center;gap:6px;padding:0 8px;box-shadow:0 2px 8px #0005}
+#bar button{background:#ffffff1f;border:0;color:#fff;font:700 15px system-ui,Roboto,Arial,sans-serif;height:34px;border-radius:17px;cursor:pointer;touch-action:manipulation}
+#bar button:active{background:#ffffff40}
+#xitbtn{padding:0 14px 0 10px}
+#bar span{font-weight:700;font-size:16px;margin-left:6px;flex:1}
+#bar .ic{width:30px;height:30px;padding:0;font-size:15px;border-radius:50%;opacity:.85}
+#mask{position:fixed;inset:0;z-index:1000;background:#0007;display:none;align-items:flex-end;justify-content:center}
+#mask.on{display:flex}
+#sheet{width:100%;max-width:480px;background:#fff;border-radius:20px 20px 0 0;padding:18px 16px 22px;color:#1e2a44;max-height:90%;overflow:auto}
+#sheet b{font-size:18px}
+#sheet label{display:block;margin:14px 0 6px;font-size:13px;color:#5b6783}
+#sheet p{margin:8px 0 0;font-size:13px;color:#5b6783;line-height:1.4}
+#sheet input[type=file]{width:100%;font-size:14px}
+#sheet input[type=range]{width:100%}
+.acts{display:flex;gap:8px;margin-top:16px}
+.acts button{flex:1;height:40px;border:0;border-radius:12px;font:700 14px system-ui,Roboto,Arial,sans-serif;background:#e9c93a;color:#1e2a44}
+.acts button.d{background:#fbe3e3;color:#b3261e}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1001;background:#1e2a44;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;text-align:center}
+#toast.on{opacity:1}
+</style></head><body>
+<div id="bgl"></div>
+<div id="bar"><button type="button" id="xitbtn" aria-label="Thoát">&#8249; Thoát</button><span>Máy tính</span>
+<button type="button" class="ic" id="bgb" aria-label="Hình nền">🖼</button>
+<button type="button" class="ic" id="flb" aria-label="Thay file Casio">⚙</button></div>
+<div id="mask"><div id="sheet"></div></div>
+<div id="toast"></div>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+$('#xitbtn').onclick=function(){if(history.length>1)history.back();else location.href='index.html'};
+var _tt;function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(_tt);_tt=setTimeout(function(){t.classList.remove('on')},2600)}
+function openSheet(h){$('#sheet').innerHTML=h;$('#mask').classList.add('on')}
+function closeSheet(){$('#mask').classList.remove('on')}
+$('#mask').onclick=function(e){if(e.target.id==='mask')closeSheet()};
+
+/* IndexedDB dùng chung với màn hình chính (cùng kho 'L_img') */
+function idbOpen(){return new Promise(function(ok,no){var r;try{r=indexedDB.open('L_img',1)}catch(e){return no(e)}
+ r.onupgradeneeded=function(){r.result.createObjectStore('i')};r.onsuccess=function(){ok(r.result)};r.onerror=function(){no(r.error)}})}
+function idbTx(mode,fn){return idbOpen().then(function(d){return new Promise(function(ok,no){var t=d.transaction('i',mode),rq=fn(t.objectStore('i'));
+ t.oncomplete=function(){ok(rq&&rq.result)};t.onerror=function(){no(t.error)};t.onabort=function(){no(t.error)}})})}
+var idb={get:function(k){return idbTx('readonly',function(s){return s.get(k)})},
+ put:function(k,v){return idbTx('readwrite',function(s){return s.put(v,k)})},
+ del:function(k){return idbTx('readwrite',function(s){return s.delete(k)})}};
+
+/* ===== Ảnh nền (dùng chung với màn hình chính) ===== */
+var bgl=$('#bgl'),BGO=.35;
+try{var v=localStorage.getItem('L_bg_ov_casio');if(v!==null&&!isNaN(+v))BGO=+v}catch(e){}
+function setBg(src){bgl.style.backgroundImage=src?'url('+src+')':'';bgl.style.display=src?'block':'none';bgl.style.setProperty('--ov',BGO)}
+try{if(localStorage.getItem('L_bg_casio'))idb.get('bg_casio').then(function(d){if(d)setBg(d)}).catch(function(){})}catch(e){}
+$('#bgb').onclick=function(){
+ var has=false;try{has=!!localStorage.getItem('L_bg_casio')}catch(e){}
+ openSheet('<b>Hình nền · Máy tính</b><label>Ảnh này chỉ dùng cho mục Máy tính. Chọn ảnh từ máy</label><input id="bgf" type="file" accept="image/*"><label>Độ phủ sáng (tăng lên để máy tính dễ nhìn hơn)</label><input id="bgr" type="range" min="0" max="85" value="'+Math.round(BGO*100)+'"><div class="acts"><button id="bgok">Xong</button>'+(has?'<button class="d" id="bgx">Xóa ảnh nền</button>':'')+'</div>');
+ $('#bgr').oninput=function(e){BGO=e.target.value/100;bgl.style.setProperty('--ov',BGO);try{localStorage.setItem('L_bg_ov_casio',BGO)}catch(x){}};
+ $('#bgf').onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();
+  r.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+   var d=c.toDataURL('image/jpeg',.85);idb.put('bg_casio',d).then(function(){try{localStorage.setItem('L_bg_casio','1')}catch(x){}setBg(d);closeSheet()}).catch(function(){toast('Không lưu được ảnh nền')})};im.src=r.result};r.readAsDataURL(f)};
+ $('#bgok').onclick=closeSheet;
+ if(has)$('#bgx').onclick=function(){idb.del('bg_casio').catch(function(){});try{localStorage.removeItem('L_bg_casio')}catch(x){}setBg('');closeSheet()}};
+
+/* ===== File Casio: chạy file của bạn thay cho bản có sẵn ===== */
+var CK='casio_custom',HAS=false;
+var CSS='<style>html,body{background:transparent!important}</style>';
+function inject(h){var m=h.match(/^\s*<!doctype[^>]*>/i),pre=m?m[0]:'',rest=m?h.slice(m[0].length):h,i=rest.search(/<\/head>/i);
+ return pre+(i>=0?rest.slice(0,i)+CSS+rest.slice(i):CSS+rest)}
+/* Liên kết #mục lục trong trang HTML: cuộn tại chỗ, không để iframe tải lại cả app */
+function fixAnchors(fr){try{const d=fr.contentDocument;if(!d||!d.body||d.__fx)return;d.__fx=1;
+ d.addEventListener('click',e=>{if(e.defaultPrevented)return;const a=e.target.closest&&e.target.closest('a[href]');if(!a)return;
+  const h=a.getAttribute('href')||'';if(/^\s*(https?:|mailto:|tel:|sms:|intent:|market:)/i.test(h))return;
+  e.preventDefault();const i=h.indexOf('#');if(i<0||/^\s*javascript:/i.test(h))return;
+  let id=h.slice(i+1);try{id=decodeURIComponent(id)}catch(x){}
+  if(!id||id==='!'){(d.scrollingElement||d.documentElement).scrollTo({top:0,behavior:'smooth'});return}
+  let el=d.getElementById(id);if(!el){try{el=d.querySelector('[name="'+id.replace(/"/g,'\\"')+'"]')}catch(x){}}
+  if(el)el.scrollIntoView({behavior:'smooth',block:'start'})})}catch(e){}}
+function mk(html){var f=document.createElement('iframe');f.id='fr';if(html===null)f.src='casio_core.html';else{f.onload=function(){fixAnchors(f)};f.srcdoc=html}document.body.appendChild(f)}
+idb.get(CK).then(function(d){if(typeof d==='string'&&d.length>50){HAS=true;mk(inject(d))}else mk(null)}).catch(function(){mk(null)});
+$('#flb').onclick=function(){
+ var nm='';try{nm=localStorage.getItem('casio_custom_name')||''}catch(e){}
+ openSheet('<b>Thay file Casio</b><p>Chọn file Casio (.html) mới của bạn. App sẽ chạy file đó thay cho bản đang dùng.</p><p><b style="font-size:14px">Đang dùng: '+(HAS?'file của bạn'+(nm?' ('+nm.replace(/[<>&"]/g,'')+')':''):'bản gốc trong app')+'</b></p><label>Chọn file</label><input id="flf" type="file"><div class="acts">'+(HAS?'<button class="d" id="flx">Dùng lại bản gốc</button>':'')+'<button id="flok">Đóng</button></div>');
+ $('#flok').onclick=closeSheet;
+ if(HAS)$('#flx').onclick=function(){idb.del(CK).then(function(){try{localStorage.removeItem('casio_custom_name')}catch(x){}location.reload()}).catch(function(){toast('Không khôi phục được')})};
+ $('#flf').onchange=function(e){var f=e.target.files[0];if(!f)return;
+  if(f.size>40*1024*1024){toast('File quá lớn');return}
+  var r=new FileReader();r.onload=function(){var t=String(r.result);
+   if(!/<\s*(html|body|script)/i.test(t)){toast('File này không phải HTML Casio');return}
+   idb.put(CK,t).then(function(){try{localStorage.setItem('casio_custom_name',f.name)}catch(x){}location.reload()}).catch(function(){toast('Không lưu được file')})};
+  r.onerror=function(){toast('Không đọc được file')};r.readAsText(f,'utf-8')}};
+})();
+</script>
+</body></html>
