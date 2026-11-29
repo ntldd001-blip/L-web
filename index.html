@@ -75,6 +75,10 @@ textarea{min-height:64px;resize:vertical}
 .th .tx{position:absolute;right:4px;top:4px;border:0;background:#000b;color:#fff;border-radius:50%;width:26px;height:26px;font-size:13px}
 .th .tm{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:4px}
 .th .tm button{border:0;background:#000b;color:#fff;border-radius:8px;width:30px;height:26px;font-size:16px;line-height:1}
+.pcf{margin-top:10px;border:1.5px solid var(--y);background:#fffbea;border-radius:12px;padding:12px}
+.pcf .pcs{display:flex;gap:8px;overflow-x:auto;margin:10px 0}.pcf .pcs img{height:84px;width:auto;border-radius:8px;border:1px solid var(--line);flex:none}
+.pcf .pck{display:flex;align-items:center;font-size:14px;margin:8px 0 4px;color:var(--ink)}.pcf .pck input{width:auto;margin:0 8px 0 0;padding:0}
+.pcf .pct{white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px;max-height:110px;overflow:auto;color:var(--mut)}
 .imgbox img{margin-bottom:6px}.imgbox .cap{font-size:12px;color:var(--mut);margin:-2px 0 10px}
 .rd{position:fixed;left:0;right:0;bottom:0;background:#0d0f14;color:#fff;display:flex;flex-direction:column;z-index:4}
 .rd .stage{flex:1;position:relative;overflow:hidden;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none}
@@ -310,6 +314,7 @@ function view(a,n){VW.a=Array.isArray(a)?a:[a];openOv('view');vshow(n||0);const 
  st.addEventListener('wheel',e=>{e.preventDefault();const q=rel(e);zoomAt(VW.s*Math.exp(-e.deltaY*0.0015),q[0],q[1])},{passive:false});
  addEventListener('resize',()=>{if(ov==='view')vlay()});
  $('#vl').onclick=()=>vgo(-1);$('#vr').onclick=()=>vgo(1);
+ document.addEventListener('paste',e=>{if(window.__pasteCb&&document.getElementById('bpaste'))window.__pasteCb(e)});
  document.addEventListener('keydown',e=>{if(ov!=='view')return;if(e.key==='ArrowLeft')vgo(-1);else if(e.key==='ArrowRight')vgo(1)})})();
 
 /* ===== Điều hướng ===== */
@@ -585,6 +590,8 @@ function edit(id,i){
  $('#sheet').innerHTML=`<b style="font-size:18px">${i==null?'Thêm ':'Sửa '}${W}</b>
  <label>Ảnh (tối đa ${MAXI} ảnh, ví dụ từng bước của lời giải)</label>
  <div class="pick"><button class="btn pk" id="bcam" type="button">${IC.cam()}Chụp ảnh</button><button class="btn pk alt" id="bgal" type="button">${IC.up()}Thêm ảnh</button></div>
+ <button class="btn pk alt" id="bpaste" type="button" style="width:100%;margin-top:10px">📋 Dán ảnh / chữ vừa sao chép</button>
+ <div id="pc"></div>
  <input id="f1" type="file" accept="image/*" capture="environment" hidden>
  <input id="f2" type="file" accept="image/*" multiple hidden>
  <div id="pv"></div>
@@ -624,6 +631,34 @@ function edit(id,i){
   for(const f of arr){if(imgs.length>=MAXI){full=true;break}const d=await loadOne(f);if(!d){bad++;continue}imgs.push({d,src:d});pv()}
   if(imgs.length&&hasH()){newHtml=null;removedH=true;hp()}
   pv();if(full)toast('Tối đa '+MAXI+' ảnh');if(bad)alert('Có '+bad+' ảnh không đọc được.')};
+ const showPaste=(ds,txt)=>{const el=$('#pc');if(!el)return;txt=(txt||'').trim().slice(0,20000);
+  if(!ds.length&&!txt){toast('Bộ nhớ tạm đang trống');return}
+  el.innerHTML=`<div class="pcf"><b>Xác nhận nội dung vừa dán</b>${ds.length?`<div class="pcs">${ds.map((d,n)=>`<img alt="" data-n="${n}">`).join('')}</div>`:''}${txt?`<label class="pck"><input type="checkbox" id="pct" checked>Thêm chữ này vào ghi chú</label><div class="pct">${esc(txt.length>300?txt.slice(0,300)+'…':txt)}</div>`:''}<div class="acts"><button class="btn p" id="pcok" type="button">Thêm vào</button><button class="btn" id="pcno" type="button">Bỏ qua</button></div></div>`;
+  el.querySelectorAll('.pcs img').forEach(im=>{im.src=ds[+im.dataset.n]});
+  $('#pcno').onclick=()=>{el.innerHTML=''};
+  $('#pcok').onclick=()=>{let added=0,full=false;
+   ds.forEach(d=>{if(imgs.length>=MAXI){full=true;return}imgs.push({d,src:d});added++});
+   if(added&&hasH()){newHtml=null;removedH=true;hp()}
+   const c=$('#pct');if(txt&&(!c||c.checked)){const en=$('#en');en.value=(en.value?en.value.replace(/\s+$/,'')+'\n':'')+txt}
+   el.innerHTML='';pv();toast(full?'Đã thêm (tối đa '+MAXI+' ảnh)':'Đã thêm ✓')};
+  el.scrollIntoView({block:'nearest'})};
+ $('#bpaste').onclick=async()=>{
+  try{let ds=[],txt='';
+   if(window.LBridge&&typeof LBridge.clipImageCount==='function'){
+    const n=LBridge.clipImageCount();for(let k=0;k<n;k++){const d=LBridge.clipImage(k);if(d)ds.push(d)}txt=LBridge.clipText()||''}
+   else if(navigator.clipboard&&navigator.clipboard.read){
+    const its=await navigator.clipboard.read();
+    for(const it of its){const ty=it.types.find(t=>/^image\//.test(t));
+     if(ty){const d=await loadOne(await it.getType(ty));if(d)ds.push(d)}
+     else if(it.types.includes('text/plain')&&!txt){txt=await(await it.getType('text/plain')).text()}}}
+   else if(navigator.clipboard&&navigator.clipboard.readText){txt=await navigator.clipboard.readText()}
+   else{toast('Máy này không cho đọc bộ nhớ tạm. Hãy nhấn Ctrl + V trong cửa sổ này.');return}
+   showPaste(ds,txt)}
+  catch(e){toast('Không đọc được bộ nhớ tạm. Hãy nhấn Ctrl + V ngay trong cửa sổ này.')}};
+ window.__pasteCb=async e=>{const cd=e.clipboardData;if(!cd)return;
+  const files=[...(cd.files||[])].filter(f=>/^image\//.test(f.type)),txt=cd.getData('text/plain')||'',tg=e.target&&e.target.tagName,inF=tg==='INPUT'||tg==='TEXTAREA';
+  if(!files.length){if(inF||!txt)return;e.preventDefault();showPaste([],txt);return}
+  e.preventDefault();const ds=[];for(const f of files){const d=await loadOne(f);if(d)ds.push(d)}showPaste(ds,inF?'':txt)};
  $('#bcam').onclick=()=>$('#f1').click();
  $('#bgal').onclick=()=>{if(imgs.length>=MAXI){toast('Tối đa '+MAXI+' ảnh');return}$('#f2').click()};
  $('#f1').onchange=e=>{const fl=[...e.target.files];e.target.value='';if(imgs.length>=MAXI){toast('Tối đa '+MAXI+' ảnh');return}addFiles(fl)};
