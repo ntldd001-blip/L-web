@@ -436,7 +436,9 @@ async function syRun(manual){
      if(hasL){let a=0,b2=0;try{a=JSON.parse(lv).length;b2=JSON.parse(v).length}catch(e){}
       if(a-b2>=3&&b2<a*0.5){if(!manual){res.held.push(k);return}if(!confirm('Máy khác đã xóa nhiều mục khỏi "'+(TITLES['l-'+k.slice(2).replace(/\.bt$/,'')]||k.slice(2))+'" (từ '+a+' còn '+b2+'). Áp dụng thay đổi này?\n\nNếu bấm Hủy, danh sách trên máy này được giữ nguyên.')){res.held.push(k);return}}}
      await pre();syPut(k,v);st[k]={h:syh(v),t:R.updated_at};res.down++;touched=true}
-    else{if(syCur(k)!==lv)return;await pre();syPut(k,null);delete st[k];res.down++;touched=true}};
+    else{if(syCur(k)!==lv)return;
+     if(hasL&&lv&&lv!=='[]'){if(!manual){res.held.push(k);return}if(!confirm('Máy khác đã xóa hẳn danh sách "'+(TITLES['l-'+k.slice(2).replace(/\.bt$/,'')]||k.slice(2))+(/\.bt$/.test(k)?' · Dạng bài':'')+'" trên đám mây. Xóa luôn danh sách này trên máy này?\n\nNếu bấm Hủy, danh sách được giữ nguyên và sẽ được gửi lại lên đám mây.')){res.held.push(k);ups.push({k,v:lv});return}}
+     await pre();syPut(k,null);delete st[k];res.down++;touched=true}};
    if(dirty&&!rchg){if(hasL)ups.push({k,v:lv});else if(live)ups.push({k,del:1});else delete st[k];continue}
    if(!dirty&&rchg){await pull();continue}
    if(!hasL){await pull();continue}
@@ -454,11 +456,11 @@ async function syRun(manual){
     else value=u.v;
     const now=new Date().toISOString();
     if(del&&u.k[0]==='i'){const pre='p:'+u.k.slice(2)+':',ps=Object.keys(rem).filter(r=>r.indexOf(pre)===0&&!rem[r].deleted);
-     if(ps.length)await syRest('POST','l_data?on_conflict=user_id,key',ps.map(r=>({user_id:SESS.uid,key:r,value:null,deleted:true,updated_at:now})),{Prefer:'resolution=merge-duplicates,return=minimal'})}
+     if(ps.length)await syRest('POST','l_data?on_conflict=user_id,key',ps.map(r=>({user_id:SESS.uid,key:r,deleted:true,updated_at:now})),{Prefer:'resolution=merge-duplicates,return=minimal'})}
     if(!del&&u.k[0]==='i'&&value.length>SY_CH){const cs=syChunks(value);
      for(let j=0;j<cs.length;j++)await syRest('POST','l_data?on_conflict=user_id,key',[{user_id:SESS.uid,key:'p:'+u.k.slice(2)+':'+j,value:cs[j],deleted:false,updated_at:now}],{Prefer:'resolution=merge-duplicates,return=minimal'});
      value='@@CH:'+cs.length}
-    const row=await syRest('POST','l_data?on_conflict=user_id,key',[{user_id:SESS.uid,key:u.k,value:del?null:value,deleted:del,updated_at:now}],{Prefer:'resolution=merge-duplicates,return=representation'});
+    const row=await syRest('POST','l_data?on_conflict=user_id,key',[Object.assign({user_id:SESS.uid,key:u.k,deleted:del,updated_at:now},del?{}:{value})],{Prefer:'resolution=merge-duplicates,return=representation'});
     const t=(row&&row[0]&&row[0].updated_at)||now;
     if(del)delete st[u.k];else st[u.k]=u.k[0]==='i'?{t}:{h:syh(value),t};
     res.up++}
@@ -555,13 +557,14 @@ async function doRestore(file){
  let o;try{o=JSON.parse(await file.text())}catch(e){alert('Không đọc được file này.');return}
  if(!o||o.app!=='L'||!o.ls||!Array.isArray(o.idb)){alert('Đây không phải file sao lưu của app L.');return}
  const when=o.created?new Date(o.created):null,ws=when&&!isNaN(when)?` ngày ${p2(when.getDate())}/${p2(when.getMonth()+1)}/${when.getFullYear()} lúc ${p2(when.getHours())}:${p2(when.getMinutes())}`:'';
- if(!confirm('Khôi phục sẽ THAY TOÀN BỘ dữ liệu hiện có (công thức, mục, ảnh, ảnh nền, file Casio...) bằng bản sao lưu'+ws+'. Tiếp tục?'))return;
+ if(!confirm('Khôi phục sẽ THAY TOÀN BỘ dữ liệu trên máy này (công thức, mục, ảnh, ảnh nền, file Casio...) bằng bản sao lưu'+ws+'. Nếu bạn đã đăng nhập đồng bộ, dữ liệu trên đám mây sẽ được gộp lại vào máy sau đó, không bị xóa. Chỉ muốn THÊM phần còn thiếu thì hãy bấm Hủy và dùng "Nhập bổ sung". Tiếp tục khôi phục?'))return;
  await lSnap('khoi-phuc',0);
  const snap={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);snap[k]=localStorage.getItem(k)}
  const putAll=m=>{const keep={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.indexOf('L_sync')===0)keep[k]=localStorage.getItem(k)}localStorage.clear();for(const k in m)if(k.indexOf('L_sync')!==0)localStorage.setItem(k,m[k]);for(const k in keep)localStorage.setItem(k,keep[k])};
  try{putAll(o.ls)}catch(e){try{putAll(snap)}catch(x){}alert('Không đủ bộ nhớ để khôi phục. Dữ liệu cũ được giữ nguyên.');return}
  try{const d=await idb.open();const oldK=await new Promise((ok,no)=>{const t=d.transaction('i','readonly'),r=t.objectStore('i').getAllKeys();t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)});await new Promise((ok,no)=>{const t=d.transaction('i','readwrite'),s=t.objectStore('i');oldK.forEach(k=>{if(!isVid(k))s.delete(k)});o.idb.forEach(e=>s.put(e[1],e[0]));t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}
  catch(e){try{putAll(snap)}catch(x){}alert('Khôi phục thất bại, dữ liệu cũ được giữ nguyên.');return}
+ try{localStorage.removeItem(SY_T)}catch(e){}
  location.hash='';location.reload()}
 async function idbKeys(){const d=await idb.open();return new Promise((ok,no)=>{const t=d.transaction('i','readonly'),r=t.objectStore('i').getAllKeys();t.oncomplete=()=>ok(r.result.map(String));t.onerror=()=>no(t.error)})}
 const SNAPN={auto:'tự động hằng ngày','khoi-phuc':'trước khi khôi phục','dong-bo':'trước khi nhận thay đổi từ máy khác'};
