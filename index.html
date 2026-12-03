@@ -79,6 +79,11 @@ textarea{min-height:64px;resize:vertical}
 .pcf .pcs{display:flex;gap:8px;overflow-x:auto;margin:10px 0}.pcf .pcs img{height:84px;width:auto;border-radius:8px;border:1px solid var(--line);flex:none}
 .pcf .pck{display:flex;align-items:center;font-size:14px;margin:8px 0 4px;color:var(--ink)}.pcf .pck input{width:auto;margin:0 8px 0 0;padding:0}
 .pcf .pct{white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px;max-height:110px;overflow:auto;color:var(--mut)}
+.vbox video{width:100%;border-radius:10px;background:#000;display:block;max-height:70vh}
+.vcap{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);margin:6px 0 12px}.vcap span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vcap .btn{padding:6px 10px;font-size:12.5px}
+.vrow{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px}.vrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vrow .btn{padding:4px 10px}
+#vvid{flex:1;min-height:0;width:100%;background:#000;object-fit:contain}
+.trow{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.trow>div{flex:1;min-width:0}.trow b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trow small{color:var(--mut);font-size:12px}.trow .btn{padding:7px 10px;font-size:13px}
 .imgbox img{margin-bottom:6px}.imgbox .cap{font-size:12px;color:var(--mut);margin:-2px 0 10px}
 .rd{position:fixed;left:0;right:0;bottom:0;background:#0d0f14;color:#fff;display:flex;flex-direction:column;z-index:4}
 .rd .stage{flex:1;position:relative;overflow:hidden;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none}
@@ -201,6 +206,7 @@ header button:active{background:#ffffff26}
 <div class="toast" id="toast"></div>
 <div class="mask" id="mask"><div class="sheet" id="sheet"></div></div>
 <div class="hv" id="hv"><iframe id="hfr" title="Trang HTML"></iframe></div>
+<div class="view" id="vvw"><div class="bar"><span id="vvc"></span><button id="vvx">Đóng</button></div><video id="vvid" controls playsinline></video></div>
 <div class="view" id="view"><div class="bar"><span id="vc"></span><button id="vx">Đóng</button></div><div class="vst" id="vst"><img id="vimg" alt=""><button class="vn l" id="vl" type="button">‹</button><button class="vn r" id="vr" type="button">›</button><div class="vh" id="vh">Chụm hai ngón để phóng to · chạm hai lần để zoom nhanh</div></div></div>
 <script>
 const $=s=>document.querySelector(s), app=$('#app');
@@ -266,7 +272,7 @@ const noteOf=x=>x.n!==undefined?x.n:(x.b||'');
 let ov=null;
 function openOv(id){$('#'+id).classList.add('on');ov=id;history.pushState({ov:1},'')}
 let prevT='';
-function closeOv(viaPop){if(!ov)return;const o=ov;$('#'+o).classList.remove('on');ov=null;if(o==='hv'){$('#hfr').srcdoc='';$('#ttl').textContent=prevT}if(!viaPop)history.back()}
+function closeOv(viaPop){if(!ov)return;const o=ov;$('#'+o).classList.remove('on');ov=null;if(o==='hv'){$('#hfr').srcdoc='';$('#ttl').textContent=prevT}if(o==='vvw'){const v=$('#vvid');v.pause();v.removeAttribute('src');v.load()}if(!viaPop)history.back()}
 /* Liên kết #mục lục trong trang HTML: cuộn tại chỗ, không để iframe tải lại cả app */
 function fixAnchors(fr){try{const d=fr.contentDocument;if(!d||!d.body||d.__fx)return;d.__fx=1;
  d.addEventListener('click',e=>{if(e.defaultPrevented)return;const a=e.target.closest&&e.target.closest('a[href]');if(!a)return;
@@ -285,7 +291,8 @@ async function openHtml(id,i){
  const fr=$('#hfr');fr.onload=()=>fixAnchors(fr);fr.srcdoc=h;openOv('hv')}
 addEventListener('popstate',()=>{if(ov)closeOv(true)});
 $('#mask').onclick=e=>{if(e.target.id==='mask')closeOv()};
-$('#vx').onclick=()=>closeOv();
+$('#vx').onclick=()=>closeOv();$('#vvx').onclick=()=>closeOv();
+function vplay(u,n){$('#vvc').textContent=n||'';const v=$('#vvid');v.src=u;openOv('vvw');const p=v.play();if(p&&p.catch)p.catch(()=>{})}
 const VW={a:[],n:0,s:1,x:0,y:0,w:0,h:0,sw:0,sh:0};let _vh;
 function vclamp(){const sw=VW.w*VW.s,sh=VW.h*VW.s;VW.x=sw<=VW.sw?(VW.sw-sw)/2:Math.min(0,Math.max(VW.sw-sw,VW.x));VW.y=sh<=VW.sh?(VW.sh-sh)/2:Math.min(0,Math.max(VW.sh-sh,VW.y))}
 function vapply(){vclamp();$('#vimg').style.transform='translate('+VW.x+'px,'+VW.y+'px) scale('+VW.s+')'}
@@ -373,7 +380,7 @@ async function syToken(){
  return SESS.at}
 async function syRest(method,path,body,extra){
  const t=await syToken();
- const r=await fetch(SB.url+'/rest/v1/'+path,{method,headers:Object.assign({apikey:SB.key,Authorization:'Bearer '+t,'Content-Type':'application/json'},extra||{}),body:body?JSON.stringify(body):undefined});
+ const r=await fetch(SB.url+'/rest/v1/'+path,{method,cache:'no-store',headers:Object.assign({apikey:SB.key,Authorization:'Bearer '+t,'Content-Type':'application/json'},extra||{}),body:body?JSON.stringify(body):undefined});
  if(!r.ok){let m='';try{m=(await r.json()).message||''}catch(e){}throw new Error('Máy chủ báo lỗi '+r.status+(m?': '+m:''))}
  return r.status===204?null:r.json()}
 async function syLocal(){
@@ -390,24 +397,33 @@ function syPut(k,val){const t=k[0]==='d'?KEY:CKEY,id=k.slice(2);let o={};try{o=J
 function syMerge(k,a,b){try{const A=JSON.parse(a),B=JSON.parse(b);if(!Array.isArray(A)||!Array.isArray(B))return a;
  if(k[0]==='c'){const ids=new Set(A.map(x=>x&&x.id));B.forEach(x=>{if(x&&!ids.has(x.id)){ids.add(x.id);A.push(x)}});return JSON.stringify(A)}
  const seen=new Set(A.map(x=>JSON.stringify(x)));B.forEach(x=>{const s=JSON.stringify(x);if(!seen.has(s)){seen.add(s);A.push(x)}});return JSON.stringify(A)}catch(e){return a}}
+const eachItem=(o,fn)=>{for(const k in o)(Array.isArray(o[k])?o[k]:[]).forEach(e=>{const x=k==='_trash'?(e&&e.x):e;if(x&&typeof x==='object')fn(x)})};
+const SY_CH=300000;
+function syChunks(v){const out=[];let i=0;while(i<v.length){let j=Math.min(v.length,i+SY_CH);if(j<v.length){const c=v.charCodeAt(j-1);if(c>=0xD800&&c<=0xDBFF)j--}out.push(v.slice(i,j));i=j}return out}
+function syRefs(){const r=new Set();let d={};try{d=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+ eachItem(d,x=>{(x.ks||[]).forEach(a=>r.add(a));if(x.k)r.add(x.k);if(x.hk)r.add(x.hk)});return r}
+async function syGetFull(k){const v=await syGetVal(k);
+ if(typeof v==='string'&&v.indexOf('@@CH:')===0){const n=+v.slice(5);let s='';for(let j=0;j<n;j++){const p=await syGetVal('p:'+k.slice(2)+':'+j);if(p===null)return null;s+=p}return s}
+ return v}
 async function syGetVal(k){const r=await syRest('GET','l_data?select=value&key=eq.'+encodeURIComponent(k));return r&&r[0]?r[0].value:null}
-async function syRun(){
+async function syRun(manual){
  if(!SESS)return null;
  if(syBusy){syAgain=true;return null}
- syBusy=true;const st=syGet(SY_T,{}),res={up:0,down:0,err:0,big:0};
+ syBusy=true;const st=syGet(SY_T,{}),res={up:0,down:0,err:0,big:0,errs:[],held:[]};
  try{
   const rem={};
   for(let off=0;;off+=1000){const rows=await syRest('GET','l_data?select=key,updated_at,deleted&order=key&limit=1000&offset='+off);rows.forEach(r=>rem[r.key]=r);if(rows.length<1000)break}
-  const {m,ik}=await syLocal();
+  const {m,ik}=await syLocal();let refd=null;
   const keys=new Set([...Object.keys(m),...ik,...Object.keys(rem),...Object.keys(st)]);
-  const ups=[];let touched=false;
-  for(const k of keys){
+  const ups=[];let touched=false,snapped=false;const pre=async()=>{if(!snapped){snapped=true;await lSnap('dong-bo',60)}};
+  for(const k of [...keys].sort((a,b)=>(a[0]==='i'?1:0)-(b[0]==='i'?1:0))){
+   if(k.indexOf('p:')===0)continue;
    const S=st[k],R=rem[k],live=!!(R&&!R.deleted);
    if(k[0]==='i'){
-    const L=ik.has(k);
+    const L=ik.has(k),ref=(refd||(refd=syRefs())).has(k.slice(2));
     if(L&&live){st[k]={t:R.updated_at};continue}
-    if(L&&!live){if(S&&R){await idb.del(k.slice(2));delete st[k];res.down++}else ups.push({k});continue}
-    if(!L&&live){if(S){ups.push({k,del:1})}else{const v=await syGetVal(k);if(v!==null){await idb.put(k.slice(2),v);st[k]={t:R.updated_at};res.down++}}continue}
+    if(L&&!live){if(S&&R&&!ref){await idb.del(k.slice(2));delete st[k];res.down++}else ups.push({k});continue}
+    if(!L&&live){if(S&&!ref){ups.push({k,del:1})}else{const v=await syGetFull(k);if(v!==null){await idb.put(k.slice(2),v);st[k]={t:R.updated_at};res.down++}}continue}
     delete st[k];continue}
    const lv=m[k],hasL=lv!==undefined,lh=hasL?syh(lv):null;
    if(!hasL&&!S&&!R)continue;
@@ -417,8 +433,10 @@ async function syRun(){
    const pull=async()=>{
     if(live){const v=await syGetVal(k);if(v===null)return;
      if(syCur(k)!==lv){return}
-     syPut(k,v);st[k]={h:syh(v),t:R.updated_at};res.down++;touched=true}
-    else{if(syCur(k)!==lv)return;syPut(k,null);delete st[k];res.down++;touched=true}};
+     if(hasL){let a=0,b2=0;try{a=JSON.parse(lv).length;b2=JSON.parse(v).length}catch(e){}
+      if(a-b2>=3&&b2<a*0.5){if(!manual){res.held.push(k);return}if(!confirm('Máy khác đã xóa nhiều mục khỏi "'+(TITLES['l-'+k.slice(2).replace(/\.bt$/,'')]||k.slice(2))+'" (từ '+a+' còn '+b2+'). Áp dụng thay đổi này?\n\nNếu bấm Hủy, danh sách trên máy này được giữ nguyên.')){res.held.push(k);return}}}
+     await pre();syPut(k,v);st[k]={h:syh(v),t:R.updated_at};res.down++;touched=true}
+    else{if(syCur(k)!==lv)return;await pre();syPut(k,null);delete st[k];res.down++;touched=true}};
    if(dirty&&!rchg){if(hasL)ups.push({k,v:lv});else if(live)ups.push({k,del:1});else delete st[k];continue}
    if(!dirty&&rchg){await pull();continue}
    if(!hasL){await pull();continue}
@@ -427,18 +445,24 @@ async function syRun(){
    if(syCur(k)!==lv)continue;
    if(mg!==lv){syPut(k,mg);touched=true}
    ups.push({k,v:mg})}
+  ups.sort((a,b)=>(a.k[0]==='i'?0:1)-(b.k[0]==='i'?0:1));
   for(const u of ups){
    try{
     let value=null,del=false;
     if(u.del)del=true;
-    else if(u.k[0]==='i'){value=await idb.get(u.k.slice(2));if(value==null){continue}if(typeof value!=='string')value=String(value);if(value.length>6e6){res.big++;continue}}
+    else if(u.k[0]==='i'){value=await idb.get(u.k.slice(2));if(value==null){continue}if(typeof value!=='string')value=String(value);if(value.length>12e6){res.big++;continue}}
     else value=u.v;
     const now=new Date().toISOString();
+    if(del&&u.k[0]==='i'){const pre='p:'+u.k.slice(2)+':',ps=Object.keys(rem).filter(r=>r.indexOf(pre)===0&&!rem[r].deleted);
+     if(ps.length)await syRest('POST','l_data?on_conflict=user_id,key',ps.map(r=>({user_id:SESS.uid,key:r,value:null,deleted:true,updated_at:now})),{Prefer:'resolution=merge-duplicates,return=minimal'})}
+    if(!del&&u.k[0]==='i'&&value.length>SY_CH){const cs=syChunks(value);
+     for(let j=0;j<cs.length;j++)await syRest('POST','l_data?on_conflict=user_id,key',[{user_id:SESS.uid,key:'p:'+u.k.slice(2)+':'+j,value:cs[j],deleted:false,updated_at:now}],{Prefer:'resolution=merge-duplicates,return=minimal'});
+     value='@@CH:'+cs.length}
     const row=await syRest('POST','l_data?on_conflict=user_id,key',[{user_id:SESS.uid,key:u.k,value:del?null:value,deleted:del,updated_at:now}],{Prefer:'resolution=merge-duplicates,return=representation'});
     const t=(row&&row[0]&&row[0].updated_at)||now;
     if(del)delete st[u.k];else st[u.k]=u.k[0]==='i'?{t}:{h:syh(value),t};
     res.up++}
-   catch(e){if(e.message&&/hết hạn|đăng nhập/.test(e.message))throw e;res.err++}}
+   catch(e){if(e.message&&/hết hạn|đăng nhập/.test(e.message))throw e;res.err++;res.errs.push(u.k+': '+(e.message||e))}}
   if(touched){try{DB=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}try{CUS=JSON.parse(localStorage.getItem(CKEY)||'{}')}catch(e){}cusReg()}
   res.touched=touched;sySet(SY_L,new Date().toISOString());return res
  }finally{sySet(SY_T,st);syBusy=false;if(syAgain){syAgain=false;syncSoon(1500)}}}
@@ -447,18 +471,25 @@ function syncSoon(ms){if(!SESS)return;clearTimeout(syTm);syTm=setTimeout(syncAut
 async function syncAuto(){
  if(!SESS)return;
  if(ov||document.hidden){syTm=setTimeout(syncAuto,5000);return}
- try{const r=await syRun();if(r&&r.touched){syRender();toast('Đã cập nhật từ đám mây')}}catch(e){}
+ try{const r=await syRun();if(r&&r.touched){syRender();toast('Đã cập nhật từ đám mây')}if(r&&r.held&&r.held.length)toast('Máy khác vừa xóa nhiều mục. Mở ☁ Đồng bộ để xem và áp dụng.')}catch(e){}
  const b=$('#syb');if(b)syBtn()}
 function syWhen(){const v=syGet(SY_L,null);if(!v)return 'chưa lần nào';const d=new Date(v);return isNaN(d)?'chưa lần nào':`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`}
 function syBtn(){const b=$('#syb');if(b)b.textContent=SESS?'☁ Đồng bộ · đã đăng nhập':'☁ Đồng bộ đám mây'}
-function syMsg(r){if(!r)return 'Đang có một lần đồng bộ khác chạy.';return `Xong. Đã gửi lên ${r.up}, nhận về ${r.down}`+(r.err?`, lỗi ${r.err} mục`:'')+(r.big?`, bỏ qua ${r.big} mục quá lớn`:'')+'.'}
+function syMsg(r){if(!r)return 'Đang có một lần đồng bộ khác chạy.';return `Xong. Đã gửi lên ${r.up}, nhận về ${r.down}`+(r.err?`, lỗi ${r.err} mục`+(r.errs&&r.errs[0]?' ('+r.errs[0].slice(0,120)+')':''):'')+(r.big?`, bỏ qua ${r.big} mục quá lớn`:'')+'.'+(r.held&&r.held.length?' Có thay đổi xóa nhiều mục từ máy khác chưa áp dụng, hãy bấm Đồng bộ ngay để xem xét.':'')}
+async function syAudit(){
+ const refs=new Set();eachItem(DB,x=>{(x.ks||[]).forEach(a=>refs.add(a));if(x.k)refs.add(x.k)});
+ const d=await idb.open(),all=await new Promise((ok,no)=>{const t=d.transaction('i','readonly'),r=t.objectStore('i').getAllKeys();t.oncomplete=()=>ok(new Set(r.result.map(String)));t.onerror=()=>no(t.error)});
+ const rem={};for(let off=0;;off+=1000){const rows=await syRest('GET','l_data?select=key,deleted&order=key&limit=1000&offset='+off);rows.forEach(r=>rem[r.key]=r);if(rows.length<1000)break}
+ let miss=0,missCloud=0,onlyLocal=0;
+ refs.forEach(k=>{const L=all.has(k),R=rem['i:'+k]&&!rem['i:'+k].deleted;if(!L){miss++;if(!R)missCloud++}else if(!R)onlyLocal++});
+ return {total:refs.size,miss,missCloud,onlyLocal}}
 function syncSheet(){
  const html=SESS
  ?`<b style="font-size:18px">Đồng bộ đám mây</b>
  <p class="sm">Đã đăng nhập: <b>${esc(SESS.email||'')}</b></p>
  <p class="sm">Lần đồng bộ gần nhất: <b id="syw">${syWhen()}</b></p>
  <p class="sm" id="sym">Dữ liệu tự đồng bộ khi bạn lưu, khi mở app và khi có mạng trở lại.</p>
- <div class="acts"><button class="btn p" id="sygo" type="button">Đồng bộ ngay</button><button class="btn d" id="syout" type="button">Đăng xuất</button><button class="btn" id="syno" type="button">Đóng</button></div>`
+ <div class="acts"><button class="btn p" id="sygo" type="button">Đồng bộ ngay</button><button class="btn d" id="syout" type="button">Đăng xuất</button><button class="btn" id="syck" type="button">Kiểm tra ảnh</button><button class="btn" id="syno" type="button">Đóng</button></div>`
  :`<b style="font-size:18px">Đăng nhập để đồng bộ</b>
  <p class="sm">Dùng email và mật khẩu bạn đã tạo trong Supabase. Mật khẩu không được lưu trong máy.</p>
  <label>Email</label><input id="sye" type="email" autocomplete="username" value="${esc(syGet(SY_M,''))}">
@@ -469,11 +500,16 @@ function syncSheet(){
  $('#syno').onclick=()=>closeOv();
  const msg=t=>{const e=$('#sym');if(e)e.textContent=t};
  const run=async b=>{b.disabled=true;const old=b.textContent;b.textContent='Đang đồng bộ...';
-  try{const r=await syRun();msg(syMsg(r));const w=$('#syw');if(w)w.textContent=syWhen();if(r&&r.touched)syRender()}
+  try{const r=await syRun(true);msg(syMsg(r));const w=$('#syw');if(w)w.textContent=syWhen();if(r&&r.touched)syRender()}
   catch(e){if(!SESS){syncSheet();$('#sym').textContent=e.message;return}msg(e instanceof TypeError?'Không kết nối được mạng. Dữ liệu vẫn an toàn trong máy.':(e.message||'Lỗi.'))}
   b.disabled=false;b.textContent=old;syBtn()};
  if(SESS){
   $('#sygo').onclick=e=>run(e.target);
+  $('#syck').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='Đang kiểm tra...';
+   try{const r0=await syRun(true);const a=await syAudit();
+    msg(`Có ${a.total} ảnh trong các mục. Có trong máy này: ${a.total-a.miss}. Thiếu trong máy này: ${a.miss}`+(a.miss?` (trong đó ${a.missCloud} ảnh cũng chưa có trên đám mây — hãy mở thiết bị đã thêm ảnh và bấm Đồng bộ ngay, rồi kiểm tra lại)`:'')+(a.onlyLocal?`. ${a.onlyLocal} ảnh mới chỉ có trong máy này, chưa lên đám mây`+(r0&&r0.errs&&r0.errs[0]?` — lỗi: ${r0.errs[0].slice(0,140)}`:''):'')+'.')}
+   catch(x){msg(x instanceof TypeError?'Không kết nối được mạng.':(x.message||'Lỗi.'))}
+   b.disabled=false;b.textContent='Kiểm tra ảnh'};
   $('#syout').onclick=()=>{if(!confirm('Đăng xuất? Dữ liệu trong máy vẫn giữ nguyên.'))return;SESS=null;try{localStorage.removeItem(SY_S);localStorage.removeItem(SY_T);localStorage.removeItem(SY_L)}catch(e){}syBtn();closeOv();toast('Đã đăng xuất')}
  }else{
   const login=async e=>{const b=$('#sygo'),em=$('#sye').value.trim(),pw=$('#syp').value;if(!em||!pw){msg('Hãy nhập email và mật khẩu.');return}
@@ -488,9 +524,16 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncSoon(8
 setInterval(()=>syncSoon(100),120000);
 setTimeout(()=>{syBtn();syncSoon(1200)},300);
 
+async function gcVideos(){try{
+ const raw=localStorage.getItem(KEY);if(!raw)return;JSON.parse(raw);
+ const d=await idb.open();const ks=await new Promise((ok,no)=>{const t=d.transaction('i','readonly'),r=t.objectStore('i').getAllKeys();t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)});
+ const used=new Set();eachItem(DB,x=>(x.vs||[]).forEach(v=>used.add(v.k)));
+ for(const k of ks){if(/^v[0-9a-z]{10,}$/.test(k)&&!used.has(k))await idb.del(k)}}catch(e){}}
+setTimeout(gcVideos,6000);
 /* ===== Sao lưu / Khôi phục (một file .json chứa toàn bộ dữ liệu) ===== */
+const isVid=k=>/^v[0-9a-z]{10,}$/.test(String(k))||/^snap_/.test(String(k));
 async function idbAll(){const d=await idb.open();return new Promise((ok,no)=>{const t=d.transaction('i','readonly'),s=t.objectStore('i'),kr=s.getAllKeys(),vr=s.getAll();
- t.oncomplete=()=>ok(kr.result.map((k,i)=>[k,vr.result[i]]));t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}
+ t.oncomplete=()=>ok(kr.result.map((k,i)=>[k,vr.result[i]]).filter(e=>!isVid(e[0])));t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}
 const p2=n=>String(n).padStart(2,'0');
 const bkName=()=>{const d=new Date();return `L_backup_${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}.json`};
 async function doBackup(){
@@ -513,25 +556,83 @@ async function doRestore(file){
  if(!o||o.app!=='L'||!o.ls||!Array.isArray(o.idb)){alert('Đây không phải file sao lưu của app L.');return}
  const when=o.created?new Date(o.created):null,ws=when&&!isNaN(when)?` ngày ${p2(when.getDate())}/${p2(when.getMonth()+1)}/${when.getFullYear()} lúc ${p2(when.getHours())}:${p2(when.getMinutes())}`:'';
  if(!confirm('Khôi phục sẽ THAY TOÀN BỘ dữ liệu hiện có (công thức, mục, ảnh, ảnh nền, file Casio...) bằng bản sao lưu'+ws+'. Tiếp tục?'))return;
+ await lSnap('khoi-phuc',0);
  const snap={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);snap[k]=localStorage.getItem(k)}
  const putAll=m=>{const keep={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.indexOf('L_sync')===0)keep[k]=localStorage.getItem(k)}localStorage.clear();for(const k in m)if(k.indexOf('L_sync')!==0)localStorage.setItem(k,m[k]);for(const k in keep)localStorage.setItem(k,keep[k])};
  try{putAll(o.ls)}catch(e){try{putAll(snap)}catch(x){}alert('Không đủ bộ nhớ để khôi phục. Dữ liệu cũ được giữ nguyên.');return}
- try{const d=await idb.open();await new Promise((ok,no)=>{const t=d.transaction('i','readwrite'),s=t.objectStore('i');s.clear();o.idb.forEach(e=>s.put(e[1],e[0]));t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}
+ try{const d=await idb.open();const oldK=await new Promise((ok,no)=>{const t=d.transaction('i','readonly'),r=t.objectStore('i').getAllKeys();t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)});await new Promise((ok,no)=>{const t=d.transaction('i','readwrite'),s=t.objectStore('i');oldK.forEach(k=>{if(!isVid(k))s.delete(k)});o.idb.forEach(e=>s.put(e[1],e[0]));t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}
  catch(e){try{putAll(snap)}catch(x){}alert('Khôi phục thất bại, dữ liệu cũ được giữ nguyên.');return}
  location.hash='';location.reload()}
+async function idbKeys(){const d=await idb.open();return new Promise((ok,no)=>{const t=d.transaction('i','readonly'),r=t.objectStore('i').getAllKeys();t.oncomplete=()=>ok(r.result.map(String));t.onerror=()=>no(t.error)})}
+const SNAPN={auto:'tự động hằng ngày','khoi-phuc':'trước khi khôi phục','dong-bo':'trước khi nhận thay đổi từ máy khác'};
+async function lSnap(tag,gapMin){try{
+ const cls=tag==='dong-bo'?'s':'a',lk='L_snap_last_'+cls,last=+localStorage.getItem(lk)||0;
+ if(gapMin&&Date.now()-last<gapMin*60000)return;
+ const d=localStorage.getItem(KEY)||'{}',c=localStorage.getItem(CKEY)||'{}';let n=0;
+ try{const o=JSON.parse(d);for(const k in o)if(Array.isArray(o[k])&&k!=='_trash')n+=o[k].length}catch(e){}
+ if(!n)return;
+ await idb.put('snap_'+cls+'_'+Date.now().toString(36),JSON.stringify({t:new Date().toISOString(),tag,n,d,c}));
+ localStorage.setItem(lk,String(Date.now()));
+ const sn=(await idbKeys()).filter(k=>k.indexOf('snap_'+cls+'_')===0).sort();while(sn.length>8)await idb.del(sn.shift())
+}catch(e){}}
+function trashSheet(){
+ const T=DB._trash||[],now=Date.now(),left=e=>Math.max(0,30-Math.floor((now-(e.at||now))/864e5));
+ const nm=f=>{const b=String(f).replace(/\.bt$/,'');return (TITLES['l-'+b]||b)+(/\.bt$/.test(f)?' · Dạng bài':'')};
+ $('#sheet').innerHTML=`<b style="font-size:18px">🗑 Thùng rác</b><p class="sm">Mục bị xóa được giữ 30 ngày rồi mới xóa hẳn. Có thể khôi phục lại bất cứ lúc nào trong thời gian đó.</p>${T.length?T.map((e,i)=>`<div class="trow"><div><b>${esc((e.x&&e.x.t)||'(không tên)')}</b><small>${esc(nm(e.from))} · còn ${left(e)} ngày</small></div><button class="btn p" data-tr="${i}" type="button">Khôi phục</button><button class="btn d" data-td="${i}" type="button">Xóa hẳn</button></div>`).join(''):'<div class="empty" style="padding:18px">Thùng rác trống.</div>'}<div class="acts"><button class="btn" id="trb" type="button">Quay lại</button></div>`;
+ $('#trb').onclick=()=>backupSheet();
+ $('#sheet').querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{const e=DB._trash.splice(+b.dataset.tr,1)[0];(DB[e.from]=DB[e.from]||[]).unshift(e.x);save();trashSheet();render();toast('Đã khôi phục')});
+ $('#sheet').querySelectorAll('[data-td]').forEach(b=>b.onclick=()=>{if(!confirm('Xóa hẳn mục này, không thể khôi phục?'))return;const e=DB._trash.splice(+b.dataset.td,1)[0];delImgs(e.x);save();trashSheet()});
+ if(ov!=='mask')openOv('mask')}
+async function snapsSheet(){
+ const ks=(await idbKeys()).filter(k=>/^snap_/.test(k)).sort((a,b)=>a.slice(7)<b.slice(7)?1:-1),rows=[];
+ for(const k of ks){try{rows.push({k,o:JSON.parse(await idb.get(k))})}catch(e){}}
+ const fmt=t=>{const d=new Date(t);return isNaN(d)?'?':`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`};
+ $('#sheet').innerHTML=`<b style="font-size:18px">🕘 Bản tự động lưu</b><p class="sm">App tự lưu danh sách công thức mỗi ngày và trước khi nhận thay đổi lớn từ máy khác. Khôi phục đưa danh sách về thời điểm đó (ảnh và trang HTML giữ nguyên).</p>${rows.length?rows.map((r,i)=>`<div class="trow"><div><b>${fmt(r.o.t)}</b><small>${r.o.n} mục · ${SNAPN[r.o.tag]||''}</small></div><button class="btn p" data-sr="${i}" type="button">Khôi phục</button></div>`).join(''):'<div class="empty" style="padding:18px">Chưa có bản nào.</div>'}<div class="acts"><button class="btn" id="srb" type="button">Quay lại</button></div>`;
+ $('#srb').onclick=()=>backupSheet();
+ $('#sheet').querySelectorAll('[data-sr]').forEach(b=>b.onclick=async()=>{const r=rows[+b.dataset.sr];
+  if(!confirm('Đưa danh sách về bản lúc '+fmt(r.o.t)+' ('+r.o.n+' mục)? Danh sách hiện tại sẽ được lưu lại thành một bản tự động để bạn quay lại được.'))return;
+  await lSnap('khoi-phuc',0);localStorage.setItem(KEY,r.o.d);localStorage.setItem(CKEY,r.o.c);
+  try{DB=JSON.parse(r.o.d)}catch(e){DB={}}try{CUS=JSON.parse(r.o.c)}catch(e){CUS={}}cusReg();closeOv();render();toast('Đã khôi phục danh sách');try{syncSoon()}catch(e){}});
+ if(ov!=='mask')openOv('mask')}
+function purgeTrash(){const T=DB._trash;if(!T||!T.length)return;const lim=Date.now()-30*864e5;
+ const old=T.filter(e=>e&&e.at&&e.at<=lim);if(!old.length)return;old.forEach(e=>delImgs(e.x));DB._trash=T.filter(e=>!(e&&e.at&&e.at<=lim));save()}
+setTimeout(purgeTrash,10000);setTimeout(()=>lSnap('auto',720),8000);
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
+async function doMerge(file){
+ let o;try{o=JSON.parse(await file.text())}catch(e){alert('Không đọc được file này.');return}
+ if(!o||o.app!=='L'||!o.ls||!Array.isArray(o.idb)){alert('Đây không phải file sao lưu của app L.');return}
+ if(!confirm('Nhập bổ sung sẽ THÊM các công thức, ảnh và trang HTML còn thiếu từ file này vào máy. Không xóa hay ghi đè gì đang có. Tiếp tục?'))return;
+ await lSnap('khoi-phuc',0);
+ try{
+  const d=await idb.open(),have=await new Promise((ok,no)=>{const t=d.transaction('i','readonly'),r=t.objectStore('i').getAllKeys();t.oncomplete=()=>ok(new Set(r.result.map(String)));t.onerror=()=>no(t.error)});
+  let bd={},bc={};try{bd=JSON.parse(o.ls[KEY]||'{}')}catch(e){}try{bc=JSON.parse(o.ls[CKEY]||'{}')}catch(e){}
+  const refs=new Set();eachItem(bd,x=>{(x.ks||[]).forEach(a=>refs.add(a));if(x.k)refs.add(x.k);if(x.hk)refs.add(x.hk)});
+  let ni=0,nm=0;
+  for(const e of o.idb){const k=String(e[0]);if(refs.has(k)&&!have.has(k)){await idb.put(k,e[1]);ni++}}
+  for(const k in bd){if(!Array.isArray(bd[k]))continue;const cur=DB[k]=DB[k]||[],seen=new Set(cur.map(x=>JSON.stringify(x)));bd[k].forEach(x=>{const t=JSON.stringify(x);if(!seen.has(t)){seen.add(t);cur.push(x);nm++}})}
+  for(const k in bc){if(!Array.isArray(bc[k]))continue;const cur=CUS[k]=CUS[k]||[],ids=new Set(cur.map(x=>x&&x.id));bc[k].forEach(x=>{if(x&&!ids.has(x.id)){ids.add(x.id);cur.push(x)}})}
+  save();saveC();cusReg();closeOv();render();
+  alert('Đã nhập bổ sung: '+ni+' ảnh/trang HTML còn thiếu và '+nm+' mục mới.'+(ni===0&&nm===0?' (Không có gì mới trong file này.)':''))
+ }catch(x){alert('Nhập bổ sung thất bại: '+(x&&x.message||x))}}
 function backupSheet(){
  let last='chưa có';try{const v=localStorage.getItem('L_last_bk');if(v){const d=new Date(v);last=`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`}}catch(e){}
  $('#sheet').innerHTML=`<b style="font-size:18px">Sao lưu / Khôi phục</b>
- <p class="sm">Lưu toàn bộ công thức, mục tự thêm, ảnh, file HTML, ảnh nền, file Casio của bạn và vị trí đọc sách vào <b>một file</b> trong thư mục Tải xuống. Ảnh sách Hóa có sẵn trong app nên không nằm trong file này.</p>
+ <p class="sm">Lưu toàn bộ công thức, mục tự thêm, ảnh, file HTML, ảnh nền, file Casio của bạn và vị trí đọc sách vào <b>một file</b> trong thư mục Tải xuống. Ảnh sách Hóa có sẵn trong app nên không nằm trong file này. Video quá nặng nên cũng không nằm trong file, video chỉ lưu trong máy bạn đã thêm.</p>
  <p class="sm">Lần sao lưu gần nhất: <b>${last}</b></p>
  <div class="acts"><button class="btn p" id="bkgo" type="button">Sao lưu ngay</button><button class="btn" id="bkrs" type="button">Khôi phục từ file</button></div>
- <input id="bkf" type="file" hidden><div class="acts"><button class="btn" id="bkno" type="button">Đóng</button></div>`;
+ <p class="sm"><b>Nhập bổ sung</b> chỉ thêm ảnh, trang HTML và mục còn thiếu từ một file sao lưu cũ, không xóa gì đang có. Dùng khi một số mục bị mất ảnh hoặc trang HTML.</p>
+ <div class="acts"><button class="btn" id="bkmg" type="button">Nhập bổ sung từ file</button></div>
+ <div class="acts"><button class="btn" id="bktr" type="button">🗑 Thùng rác (${(DB._trash||[]).length})</button><button class="btn" id="bksn" type="button">🕘 Bản tự động lưu</button></div>
+ <input id="bkf" type="file" hidden><input id="bkf2" type="file" hidden><div class="acts"><button class="btn" id="bkno" type="button">Đóng</button></div>`;
  $('#bkno').onclick=()=>closeOv();
  $('#bkgo').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='Đang sao lưu...';
   try{const w=await doBackup();closeOv();toast('Đã lưu: '+w)}catch(x){b.disabled=false;b.textContent='Sao lưu ngay';alert('Sao lưu thất bại: '+(x&&x.message||x))}};
  $('#bkrs').onclick=()=>$('#bkf').click();
+ $('#bkmg').onclick=()=>$('#bkf2').click();
+ $('#bktr').onclick=trashSheet;$('#bksn').onclick=snapsSheet;
+ $('#bkf2').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)doMerge(f)};
  $('#bkf').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)doRestore(f)};
- openOv('mask')}
+ if(ov!=='mask')openOv('mask')}
 
 /* ===== Thêm / đổi tên / xóa mục ===== */
 function secSheet(menu,cid){
@@ -541,8 +642,8 @@ function secSheet(menu,cid){
  $('#sok').onclick=()=>{const nm=$('#sn').value.trim();if(!nm){toast('Hãy nhập tên mục');return}
   if(c)c.name=nm;else arr.push({id:CPFX[menu]+'-c'+Date.now().toString(36),name:nm});
   if(!saveC())return;cusReg();closeOv();render();toast(c?'Đã lưu':'Đã thêm mục')};
- if(c)$('#sdel').onclick=()=>{if(!confirm('Xóa mục "'+c.name+'" và toàn bộ nội dung bên trong?'))return;
-  [c.id,c.id+'.bt'].forEach(sk=>{(DB[sk]||[]).forEach(delImgs);delete DB[sk]});
+ if(c)$('#sdel').onclick=()=>{if(!confirm('Xóa mục "'+c.name+'" và toàn bộ nội dung bên trong? (Các công thức trong đó được chuyển vào thùng rác 30 ngày.)'))return;
+  [c.id,c.id+'.bt'].forEach(sk=>{(DB[sk]||[]).forEach(x=>(DB._trash=DB._trash||[]).unshift({from:sk,at:Date.now(),x}));delete DB[sk]});
   save();CUS[menu]=arr.filter(x=>x.id!==c.id);saveC();delete TITLES['l-'+c.id];closeOv();render();toast('Đã xóa mục')};
  openOv('mask');setTimeout(()=>{const e=$('#sn');if(e&&!c)e.focus()},250)}
 
@@ -557,26 +658,37 @@ function list(id){
  $('#q').oninput=e=>{q=e.target.value.toLowerCase();draw(sid)};draw(sid);
  $('#fab').onclick=()=>edit(sid,null);
 }
-const delImgs=x=>{(x.ks||[]).forEach(k=>idb.del(k).catch(()=>{}));if(x.k)idb.del(x.k).catch(()=>{});if(x.hk)idb.del(x.hk).catch(()=>{})};
+const delImgs=x=>{(x.vs||[]).forEach(v=>idb.del(v.k).catch(()=>{}));(x.ks||[]).forEach(k=>idb.del(k).catch(()=>{}));if(x.k)idb.del(x.k).catch(()=>{});if(x.hk)idb.del(x.hk).catch(()=>{})};
 const imgRefs=x=>{const r=(x.ks||[]).map(k=>({k}));if(x.k&&!(x.ks||[]).includes(x.k))r.push({k:x.k});if(x.img)r.push({d:x.img});return r};
+const VURLS=[];
+const fmtSz=z=>z>=1e9?(z/1e9).toFixed(1)+' GB':(z/1048576).toFixed(1)+' MB';
 async function fillImg(item,id,i){
  const x=DB[id][i],box=item.querySelector('.imgbox');if(!box||box.dataset.done)return;
- const refs=imgRefs(x);box.dataset.done=1;if(!refs.length)return;
- box.innerHTML='<div class="ld">Đang tải ảnh...</div>';
- const srcs=[];for(const r of refs){let s=r.d||'';if(!s&&r.k){try{s=await idb.get(r.k)}catch(e){}}if(s)srcs.push(s)}
- if(!srcs.length){box.innerHTML='<div class="ld">Không tải được ảnh.</div>';return}
- box.innerHTML='';srcs.forEach((s,n)=>{const im=new Image();im.src=s;im.onclick=()=>view(srcs,n);box.appendChild(im);if(srcs.length>1){const c=document.createElement('div');c.className='cap';c.textContent='Ảnh '+(n+1)+' / '+srcs.length;box.appendChild(c)}})
+ const refs=imgRefs(x),vs=x.vs||[];box.dataset.done=1;if(!refs.length&&!vs.length)return;
+ box.innerHTML='<div class="ld">Đang tải...</div>';
+ const srcs=[];let miss=0;for(const r of refs){let s=r.d||'';if(!s&&r.k){try{s=await idb.get(r.k)}catch(e){}
+  if(!s&&SESS){try{const v=await syGetFull('i:'+r.k);if(v){s=v;idb.put(r.k,v).catch(()=>{})}}catch(e){}}}
+  if(s)srcs.push(s);else miss++}
+ box.innerHTML='';
+ srcs.forEach((s,n)=>{const im=new Image();im.src=s;im.onclick=()=>view(srcs,n);box.appendChild(im);if(srcs.length>1){const c=document.createElement('div');c.className='cap';c.textContent='Ảnh '+(n+1)+' / '+srcs.length;box.appendChild(c)}});
+ if(miss){const m=document.createElement('div');m.className='ld';m.textContent=(miss===refs.length?'Ảnh':miss+' ảnh')+' chưa có trên máy này. Hãy mở thiết bị đã thêm ảnh, bấm ☁ Đồng bộ ngay, rồi mở lại mục này.';box.appendChild(m)}
+ for(const v of vs){const d=document.createElement('div');d.className='vbox';let bl=null;try{bl=await idb.get(v.k)}catch(e){}
+  if(!bl||!(bl instanceof Blob)){d.innerHTML='<div class="ld">🎬 '+esc(v.n||'Video')+' — video này chưa có trên máy này (video chỉ lưu trên thiết bị đã thêm).</div>'}
+  else{const u=URL.createObjectURL(bl);VURLS.push(u);d.innerHTML='<video controls playsinline preload="metadata"></video><div class="vcap"><span>🎬 '+esc(v.n||'Video')+(v.z?' · '+fmtSz(v.z):'')+'</span><button class="btn" type="button">⛶ Toàn màn hình</button></div>';
+   d.querySelector('video').src=u;d.querySelector('button').onclick=()=>vplay(u,v.n)}
+  box.appendChild(d)}
 }
 function draw(id){
+ VURLS.splice(0).forEach(u=>{try{URL.revokeObjectURL(u)}catch(e){}});
  const arr=DB[id]||[];
  const f=arr.map((x,i)=>[x,i]).filter(([x])=>!q||(x.t+' '+noteOf(x)).toLowerCase().includes(q));
- $('#lst').innerHTML=f.length?f.map(([x,i])=>{const n=noteOf(x),H=!!(x.hk||x.html),ni=imgRefs(x).length,sub=n?n.split('\n')[0]:(H?'Trang HTML · bấm để mở':(ni>1?ni+' ảnh':''));
+ $('#lst').innerHTML=f.length?f.map(([x,i])=>{const n=noteOf(x),H=!!(x.hk||x.html),ni=imgRefs(x).length,nv=(x.vs||[]).length,sub=n?n.split('\n')[0]:(H?'Trang HTML · bấm để mở':(()=>{const a=[];if(ni>1)a.push(ni+' ảnh');if(nv)a.push(nv+' video');return a.join(' · ')})());
   return `<div class="item${id==='hoa-tt'?' sum':''}" data-i="${i}"${H?' data-h="1"':''}><h3><span class="tt">${esc(x.t)}${sub?`<small>${esc(sub)}</small>`:''}</span><i${H?' class="mo"':''}>${H?'⋮':'▾'}</i></h3><div class="body">${n?`<div class="note">${esc(n)}</div>`:''}<div class="imgbox"></div><div class="acts">${H?`<button class="btn p" data-o="${i}">Mở trang</button>`:''}<button class="btn p" data-e="${i}">Sửa</button><button class="btn d" data-x="${i}">Xóa</button></div></div></div>`}).join(''):`<div class="empty"${arr.length?'':' data-add="1"'}>${arr.length?'Không tìm thấy.':'<b>Chưa có '+(/\.bt$/.test(id)?'dạng bài':'công thức')+' nào</b><br>Chạm vào đây hoặc nút Thêm để bắt đầu'}</div>`;
  {const em=$('#lst .empty[data-add]');if(em)em.onclick=()=>edit(id,null)}
  $('#lst').querySelectorAll('.item h3').forEach(h=>h.onclick=ev=>{const it=h.parentNode;if(it.dataset.h&&!ev.target.closest('i')){openHtml(id,+it.dataset.i);return}it.classList.toggle('open');if(it.classList.contains('open'))fillImg(it,id,+it.dataset.i)});
  $('#lst').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>openHtml(id,+b.dataset.o));
  $('#lst').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>edit(id,+b.dataset.e));
- $('#lst').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{if(confirm('Xóa mục này?')){const x=DB[id][+b.dataset.x];delImgs(x);DB[id].splice(+b.dataset.x,1);save();draw(id);toast('Đã xóa')}});
+ $('#lst').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{if(confirm('Chuyển mục này vào thùng rác? (giữ 30 ngày, khôi phục trong Sao lưu / Khôi phục → Thùng rác)')){const x=DB[id].splice(+b.dataset.x,1)[0];(DB._trash=DB._trash||[]).unshift({from:id,at:Date.now(),x});save();draw(id);toast('Đã chuyển vào thùng rác')}});
  {const b0=id.replace(/\.bt$/,''),a=document.querySelector('[data-kh="ct"] small'),c=document.querySelector('[data-kh="bt"] small');if(a)a.textContent=(DB[b0]||[]).length;if(c)c.textContent=(DB[b0+'.bt']||[]).length}
 }
 
@@ -586,6 +698,7 @@ function edit(id,i){
  const bt=/\.bt$/.test(id),W=bt?'dạng bài':'công thức';
  const x=i==null?{t:'',n:''}:DB[id][i];
  let imgs=imgRefs(x).map(r=>({k:r.k,d:r.d,src:r.d||null})),newHtml=null,removedH=false;
+ let vids=(x.vs||[]).map(v=>({k:v.k,n:v.n,z:v.z}));const oldV=(x.vs||[]).map(v=>v.k);
  const oldKeys=(x.ks||[]).concat(x.k&&!(x.ks||[]).includes(x.k)?[x.k]:[]);
  $('#sheet').innerHTML=`<b style="font-size:18px">${i==null?'Thêm ':'Sửa '}${W}</b>
  <label>Ảnh (tối đa ${MAXI} ảnh, ví dụ từng bước của lời giải)</label>
@@ -595,6 +708,10 @@ function edit(id,i){
  <input id="f1" type="file" accept="image/*" capture="environment" hidden>
  <input id="f2" type="file" accept="image/*" multiple hidden>
  <div id="pv"></div>
+ <label>Video (tối đa 3, mỗi video tối đa 200 MB, chỉ lưu trong máy này)</label>
+ <button class="btn pk alt" id="bvid" type="button" style="width:100%">🎬 Thêm video</button>
+ <input id="f4" type="file" accept="video/*" multiple hidden>
+ <div id="vdl"></div>
  <label>Hoặc dùng trang HTML (mở lại y như trên web, giữ nguyên chức năng)</label>
  <button class="btn pk alt" id="bhtml" type="button" style="width:100%">📄 Chọn file HTML</button>
  <input id="f3" type="file" hidden>
@@ -618,7 +735,7 @@ function edit(id,i){
  $('#bhtml').onclick=()=>$('#f3').click();
  $('#f3').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();
   r.onload=()=>{const t=String(r.result||'');if(!/<html|<!doctype|<body|<script|<div/i.test(t)){alert('File này không phải trang HTML.');return}
-   newHtml=t;removedH=false;imgs=[];pv();hp();
+   newHtml=t;removedH=false;imgs=[];vids=[];pv();vp();hp();
    const et=$('#et');if(et&&!et.value.trim()){let n='';try{n=new DOMParser().parseFromString(t,'text/html').title.trim()}catch(_){}et.value=n||f.name.replace(/\.[^.]+$/,'')}};
   r.onerror=()=>alert('Không đọc được file.');r.readAsText(f,'utf-8')};
  const loadOne=f=>new Promise(res=>{const u=URL.createObjectURL(f),im=new Image();
@@ -663,6 +780,14 @@ function edit(id,i){
  $('#bgal').onclick=()=>{if(imgs.length>=MAXI){toast('Tối đa '+MAXI+' ảnh');return}$('#f2').click()};
  $('#f1').onchange=e=>{const fl=[...e.target.files];e.target.value='';if(imgs.length>=MAXI){toast('Tối đa '+MAXI+' ảnh');return}addFiles(fl)};
  $('#f2').onchange=e=>{const fl=[...e.target.files];e.target.value='';addFiles(fl)};
+ const vp=()=>{const el=$('#vdl');if(!el)return;el.innerHTML=vids.map((v,n)=>`<div class="vrow"><span>🎬 ${esc(v.n||'Video')}${v.z?' · '+fmtSz(v.z):''}</span><button type="button" class="btn d" data-vx="${n}">✕</button></div>`).join('')};
+ vp();
+ $('#vdl').onclick=e=>{const b=e.target.closest('[data-vx]');if(b){vids.splice(+b.dataset.vx,1);vp()}};
+ $('#bvid').onclick=()=>{if(vids.length>=3){toast('Tối đa 3 video');return}$('#f4').click()};
+ $('#f4').onchange=e=>{const fl=[...e.target.files];e.target.value='';let full=false,big=0;
+  for(const f of fl){if(vids.length>=3){full=true;break}if(f.size>200*1048576){big++;continue}vids.push({f,n:f.name,z:f.size})}
+  if(vids.length&&hasH()){newHtml=null;removedH=true;hp()}
+  vp();if(full)toast('Tối đa 3 video');if(big)alert('Video lớn hơn 200 MB không thêm được. Hãy cắt ngắn hoặc nén video trước.')};
  $('#no').onclick=()=>closeOv();
  $('#ok').onclick=async()=>{const t=$('#et').value.trim();if(!t){alert('Hãy nhập tên '+W);return}
   const o={t,n:$('#en').value.trim()},b=$('#ok');b.disabled=true;
@@ -670,6 +795,11 @@ function edit(id,i){
   try{for(const m of imgs){if(m.k){keys.push(m.k)}else{const k='i'+Date.now().toString(36)+(Math.random().toString(36)+'0000').slice(2,6);await idb.put(k,m.d);keys.push(k)}}}
   catch(e){b.disabled=false;alert('Không lưu được ảnh (bộ nhớ đầy?).');return}
   if(keys.length)o.ks=keys;
+  const vs=[],newV=[];
+  try{for(const v of vids){if(v.k){vs.push({k:v.k,n:v.n,z:v.z})}else{const k='v'+Date.now().toString(36)+(Math.random().toString(36)+'0000').slice(2,6);await idb.put(k,v.f.type?v.f:new Blob([v.f],{type:'video/mp4'}));newV.push(k);vs.push({k,n:v.n,z:v.z})}}}
+  catch(e){newV.forEach(k=>idb.del(k).catch(()=>{}));b.disabled=false;alert('Không lưu được video (bộ nhớ đầy hoặc file quá nặng).');return}
+  if(vs.length)o.vs=vs;
+  oldV.filter(k=>!vs.some(v=>v.k===k)).forEach(k=>idb.del(k).catch(()=>{}));
   oldKeys.filter(k=>!keys.includes(k)).forEach(k=>idb.del(k).catch(()=>{}));
   if(newHtml!==null){try{const k='h'+Date.now().toString(36)+(Math.random().toString(36)+'0000').slice(2,6);await idb.put(k,newHtml);o.hk=k}catch(e){o.html=newHtml}if(x.hk)idb.del(x.hk).catch(()=>{})}
   else if(!removedH){if(x.hk)o.hk=x.hk;if(x.html)o.html=x.html}
